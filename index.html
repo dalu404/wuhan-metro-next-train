@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b57d0">
+<title>武汉地铁 · 下一趟车</title>
+<style>
+:root{
+  --bg:#f4f6f9;--card:#fff;--ink:#16202e;--muted:#6b7787;--line:#e5eaf1;
+  --brand:#0b57d0;--brand-soft:#e8f0fe;--green:#0a7b4e;--green-soft:#e3f7ee;
+  --amber:#9a5b00;--amber-soft:#fff2dc;--shadow:0 2px 14px rgba(20,40,80,.07);--radius:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding:14px 12px 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 2px 14px}
+h1{font-size:20px;margin:0;letter-spacing:-.3px}
+h1 small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+.pill{font-size:11px;color:var(--brand);background:var(--brand-soft);padding:4px 9px;border-radius:99px;white-space:nowrap}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:12px}
+.sec{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+.sec-title{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.3px}
+.tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:5px;vertical-align:middle}
+.tag.est{color:var(--amber);background:var(--amber-soft)}
+.loc{display:flex;align-items:center;gap:10px}
+.locHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.locHead .loc{flex:1}
+.loc-dot{width:10px;height:10px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px var(--brand-soft);flex:none}
+.loc-name{font-size:22px;font-weight:800;letter-spacing:-.4px}
+.loc-dist{font-size:12px;color:var(--muted)}
+.btn{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:7px 11px;font-size:12px;
+  font-weight:600;cursor:pointer;color:var(--ink);font-family:inherit;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.near{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;overflow-x:auto;padding-bottom:4px}
+.near button{border:1px solid var(--line);background:#f8fafc;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;color:var(--ink);font-family:inherit;white-space:nowrap;flex-shrink:0}
+.near button.on{background:var(--brand-soft);border-color:#a9c7fa;color:var(--brand);font-weight:700}
+.search-row{display:flex;gap:8px;margin-top:10px}
+input{flex:1;min-width:0;padding:9px 11px;border:1.5px solid var(--line);border-radius:9px;font-size:14px;
+  outline:none;font-family:inherit;background:#fff;color:var(--ink)}
+input:focus{border-color:var(--brand)}
+.suggest{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.suggest button{border:1px solid var(--line);background:#f8fafc;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;color:var(--ink);font-family:inherit}
+.dirs{display:flex;gap:8px;flex-wrap:wrap}
+.dirbtn{border:1.5px solid var(--line);background:#fff;border-radius:11px;padding:9px 12px;cursor:pointer;
+  font-family:inherit;text-align:left;color:var(--ink);min-width:calc(50% - 4px);display:flex;align-items:center;gap:9px}
+.dirbtn .bar{width:4px;height:30px;border-radius:3px;flex:none}
+.dirbtn .t1{font-size:13px;font-weight:700}
+.dirbtn .t2{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
+.dirbtn.on{border-color:var(--brand);background:var(--brand-soft)}
+.hero{background:linear-gradient(135deg,#0b57d0,#174ea6);color:#fff;border:none;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-50px;top:-60px;width:210px;height:210px;border-radius:50%;background:rgba(255,255,255,.07)}
+.hero-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;opacity:.92}
+.hero-line{display:inline-flex;align-items:center;gap:7px;font-weight:700}
+.hero-line .dot{width:9px;height:9px;border-radius:50%;background:#fff}
+.trains{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tr{background:rgba(255,255,255,.14);border-radius:12px;padding:12px}
+.tr.main{background:rgba(255,255,255,.24)}
+.tr .k{font-size:11px;opacity:.9}
+.tr .v{font-size:32px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:2px}
+.tr .v small{font-size:13px;font-weight:500;opacity:.9;margin-left:4px}
+.tr .sub{font-size:12px;opacity:.9;margin-top:2px}
+.hero-foot{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.2);
+  display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+.hero-foot a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.warn{background:var(--amber-soft);color:var(--amber);border-radius:10px;padding:9px 11px;font-size:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.field{flex:1;min-width:130px}
+.field label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:700}
+select{width:100%;padding:9px 10px;font-size:14px;border:1.5px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);outline:none;font-family:inherit}
+select:focus{border-color:var(--brand)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}
+.info{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px}
+.info .k{font-size:11px;color:var(--muted)}
+.info .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.info .v small{font-size:10px;font-weight:500;color:var(--muted);display:block}
+.hours{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.hours button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 9px;font-size:12px;cursor:pointer;color:var(--muted);font-family:inherit}
+.hours button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.times{display:flex;flex-wrap:wrap;gap:6px}
+.t{font-size:13px;padding:5px 8px;border-radius:8px;background:#f4f6f9;font-variant-numeric:tabular-nums;border:1px solid transparent}
+.t.now{background:var(--brand-soft);border-color:#a9c7fa;color:var(--brand);font-weight:700}
+.t.off{background:var(--green-soft);color:var(--green);border-color:#b6e7cd;font-weight:700}
+.t.past{opacity:.45}
+details summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--brand);list-style:none;display:flex;align-items:center;justify-content:space-between}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"展开 ▾";font-size:11px;font-weight:500;color:var(--muted)}
+details[open] summary::after{content:"收起 ▴"}
+details[open] summary{margin-bottom:12px}
+.cal{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:10px}
+.cal button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:3px 8px;cursor:pointer;font-family:inherit;font-size:11px}
+.note{font-size:12px;color:var(--muted);line-height:1.7}
+.note b{color:var(--ink)}
+footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-height:1.7}
+@media(max-width:520px){.dirbtn{min-width:100%}}
+/* ===== 移动端 ===== */
+@media(max-width:480px){
+  .wrap{padding:10px 8px 40px}
+  h1{font-size:18px}
+  .card{padding:14px}
+  .loc-name{font-size:20px}
+  .trains{grid-template-columns:1fr;gap:8px}
+  .tr .v{font-size:36px}
+  .tr .sub{font-size:13px}
+  .hero-foot{flex-direction:column;align-items:flex-start;gap:6px}
+  .dirs{flex-direction:column}
+  .dirbtn{min-width:100%;padding:11px 13px}
+  .dirbtn .t1{font-size:14px}
+  .dirbtn .t2{font-size:12px;max-width:260px}
+  .btn{padding:8px 12px;font-size:13px}
+  select{padding:10px 12px;font-size:15px}
+  input{padding:10px 12px;font-size:15px}
+  .near button{padding:6px 11px;font-size:13px}
+  .hours button{padding:5px 10px;font-size:13px}
+  .grid{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>武汉地铁 · 下一趟车<small>自动定位最近站 · 13 线 351 站</small></h1>
+    <span class="pill">官方首末班</span>
+  </header>
+
+  <div class="card">
+    <div class="locHead">
+      <div class="loc">
+        <span class="loc-dot"></span>
+        <div>
+          <div class="loc-name" id="nearName">定位中…</div>
+          <div class="loc-dist" id="nearDist">正在获取位置</div>
+        </div>
+      </div>
+      <button class="btn" id="relocBtn">重新定位</button>
+    </div>
+    <div class="near" id="nearList"></div>
+    <div class="searchToggle">
+      <button class="btn" id="searchToggle">🔍 换个站</button>
+    </div>
+    <div class="search-row" id="searchRow" style="display:none">
+      <input id="stationSearch" placeholder="站名，如 街道口 / 汉口火车站" autocomplete="off" autofocus>
+    </div>
+    <div class="suggest" id="suggestList"></div>
+  </div>
+
+  <div class="card" id="dirCard" style="display:none">
+    <div class="sec"><span class="sec-title">选方向 · 经过「<span id="dirStation"></span>」的线路</span></div>
+    <div class="dirs" id="dirBtns"></div>
+  </div>
+
+  <div class="card hero" id="hero" style="display:none">
+    <div class="hero-top">
+      <span class="hero-line"><span class="dot"></span><span id="hLine">—</span></span>
+      <span id="hClock">—</span>
+    </div>
+    <div class="trains">
+      <div class="tr main">
+        <div class="k">下一趟车 <span class="tag est">推算</span></div>
+        <div class="v" id="t1Countdown">—</div>
+        <div class="sub" id="t1Time">—</div>
+      </div>
+      <div class="tr">
+        <div class="k">下下一趟 <span class="tag est">推算</span></div>
+        <div class="v" id="t2Time">—</div>
+        <div class="sub" id="t2Wait">—</div>
+      </div>
+    </div>
+    <div class="hero-foot">
+      <span id="hOfficial">—</span>
+      <a id="hLink" href="#" target="_blank" rel="noopener">官网原文 ↗</a>
+    </div>
+  </div>
+
+  <details class="card" id="timetableCard">
+    <summary>查询每条线的完整时间表 / 全天班次</summary>
+    <div class="lines" id="lineBtns" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px"></div>
+    <div class="row">
+      <div class="field"><label for="ttDir">方向</label><select id="ttDir"></select></div>
+      <div class="field"><label for="ttStation">车站</label><select id="ttStation"></select></div>
+      <div class="field"><label for="ttDay">日期类型</label><select id="ttDay"></select></div>
+    </div>
+    <div id="ttNote" class="warn" style="margin-top:12px;margin-bottom:0"></div>
+    <div class="grid" id="officialGrid"></div>
+    <div class="cal">
+      <span id="intervalSrc">—</span><span style="flex:1"></span>
+      <span>校准</span><button id="calM">-30秒</button><button id="calR">归零</button><button id="calP">+30秒</button>
+    </div>
+    <div class="sec" style="margin-top:16px"><span class="sec-title">全天班次 <span class="tag est">按间隔推算</span></span></div>
+    <div class="hours" id="hourBtns"></div>
+    <div class="times" id="timeList"></div>
+  </details>
+
+  <div class="card note">
+    <b>数据说明：</b>首班车、末班车取自<a href="https://www.wuhanrt.com/metro-operation.html?anchorPoint=OperationsTime" target="_blank" rel="noopener">武汉地铁官网「运营时刻表」</a>各线最新公告（2026-12-25 抓取），为官方精确时刻；官网对方向终点站不标首班，按相邻站站间运行时间推算并标 *。武汉地铁未开放实时到站与完整逐站时刻。<b>下一趟 / 下下一趟及全天中间班次均按官方首末班 + 高峰平峰行车间隔推算</b>，通常相差 1～3 分钟，不含临时加开、小交路、节假日方案与延误，请以站台显示屏和官方 App 为准。<br>
+    站点位置来自 OpenStreetMap（6 站按相邻站插值）。首次定位需在浏览器弹窗中点「允许」。
+  </div>
+  <footer>个人查询工具 · 与武汉地铁集团无关 · 数据更新 2026-12-25</footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function(){
+  const DATA=window.WH_METRO_DATA;
+  if(!DATA){document.body.innerHTML='<p style="padding:30px">未找到 data.js，请与 index.html 放在同一文件夹。</p>';return;}
+  const LINE_NAMES=Object.keys(DATA.lines);
+  const $=id=>document.getElementById(id);
+  const dayByLine={}; LINE_NAMES.forEach(ln=>dayByLine[ln]=defaultDay(DATA.lines[ln]));
+  const state={line:LINE_NAMES[0],station:'',hour:'all',cal:0,geo:null,near:[],dirKey:''};
+
+  function toMin(s){if(!s)return null;const p=s.split(':').map(Number);let m=p[0]*60+p[1];if(p[0]<6)m+=1440;return m;}
+  function minToStr(m){m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+  function fmtWait(min){return Math.round(min)+' 分钟';}
+  function defaultDay(L){
+    const labels=L.days.map(d=>d.label),w=new Date().getDay(),wd=w>=1&&w<=5;
+    let want=wd?(w===5&&labels.includes('周五')?'周五':(labels.includes('工作日')?'工作日':(labels.includes('周一至周四')?'周一至周四':labels[0])))
+                :(w===6&&labels.includes('周六')?'周六':(w===0&&labels.includes('周日')?'周日':(labels.includes('休息日')?'休息日':labels[labels.length-1])));
+    const i=labels.indexOf(want);return i>=0?i:0;
+  }
+  function curDay(){return DATA.lines[state.line].days[dayByLine[state.line]];}
+  function curTable(){return curDay().t.find(t=>t.d===state.dirIdx)||curDay().t[0];}
+  function curStation(){return curTable().s.find(s=>s.n===state.station)||curTable().s[0];}
+  function isPeak(min,L){
+    const t=((min%1440)+1440)%1440,label=curDay().label;
+    const weekend=!label.includes('工作日')&&!label.includes('周一至周四')&&!label.includes('周五');
+    return weekend?(t>=540&&t<1200):((t>=420&&t<570)||(t>=1020&&t<1170));
+  }
+  function genTrains(st,L){
+    const f=toMin(st.f),ls=st.l.map(x=>toMin(x.t)).sort((a,b)=>a-b);
+    if(f===null||!ls.length)return [];
+    const last=ls[ls.length-1];if(last<=f)return [f];
+    const arr=[f];let t=f,g=0;
+    while(g++<400){t+=isPeak(t,L)?L.interval.peak:L.interval.off;if(t>=last-0.4)break;arr.push(Math.round(t));}
+    if(arr[arr.length-1]!==last)arr.push(last);
+    return arr;
+  }
+  function dist(a,b,c,d){
+    const R=6371000,rad=x=>x*Math.PI/180,dLat=rad(c-a),dLon=rad(d-b);
+    const h=Math.sin(dLat/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dLon/2)**2;
+    return 2*R*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+  }
+  const STATION_DIRS={};
+  LINE_NAMES.forEach(ln=>{
+    const L=DATA.lines[ln],day=L.days[0];
+    day.t.forEach((t,di)=>t.s.forEach(s=>{
+      (STATION_DIRS[s.n]=STATION_DIRS[s.n]||[]).push({line:ln,dir:t.d,color:L.color,label:t.label});
+    }));
+  });
+  const ALL_NAMES=Object.keys(STATION_DIRS);
+
+  function setStation(name){
+    if(!STATION_DIRS[name])return;
+    state.station=name;
+    const opts=STATION_DIRS[name];
+    const match=opts.find(o=>o.line===state.line&&o.dir===state.dirIdx)||opts[0];
+    state.line=match.line;state.dirIdx=match.dir;state.dirKey=match.line+'|'+match.dir;state.hour='all';
+    renderNear();renderDirs();renderHero();renderTimetable();
+  }
+  function setDir(line,dir){
+    state.line=line;state.dirIdx=dir;state.dirKey=line+'|'+dir;state.hour='all';
+    renderLines();renderDirs();renderHero();renderTimetable();
+  }
+  function renderNear(){
+    $('nearName').textContent=state.station||'未选站';
+    const g=state.geo&&DATA.geo[state.station];
+    let s='';
+    if(state.geo){
+      const d=g?dist(state.geo.lat,state.geo.lon,g.lat,g.lon):null;
+      const auto=state.near[0]&&state.near[0].n===state.station;
+      s=(d!==null?'距你约 '+Math.round(d)+' 米':'')+' · '+(auto?'已自动选最近站':'当前选中站');
+    }
+    else if(state.geo===false){s='定位不可用，请手动选站';}
+    else{s='正在获取位置…（首次请点「允许」）';}
+    if(g&&g.est)s+=' · 位置为估算';
+    $('nearDist').textContent=s;
+    if(state.near.length){
+      $('nearList').innerHTML=state.near.map(x=>`<button class="${x.n===state.station?'on':''}" data-n="${x.n}">${x.n} <span style="opacity:.65">${x.d<1000?Math.round(x.d)+'m':(x.d/1000).toFixed(1)+'km'}</span></button>`).join('');
+      $('nearList').querySelectorAll('button').forEach(b=>b.onclick=()=>setStation(b.dataset.n));
+    }else $('nearList').innerHTML='';
+  }
+  function renderDirs(){
+    const opts=STATION_DIRS[state.station]||[];
+    $('dirCard').style.display=opts.length?'block':'none';
+    $('dirStation').textContent=state.station;
+    $('dirBtns').innerHTML=opts.map(o=>{
+      const key=o.line+'|'+o.dir;
+      return `<button class="dirbtn ${key===state.dirKey?'on':''}" data-line="${o.line}" data-dir="${o.dir}">
+        <span class="bar" style="background:${o.color}"></span>
+        <span><span class="t1">${o.line} · ${o.dir}</span><br><span class="t2">${o.label}</span></span></button>`;
+    }).join('');
+    $('dirBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>setDir(b.dataset.line,b.dataset.dir));
+  }
+  function renderHero(){
+    const L=DATA.lines[state.line],t=curTable(),st=curStation();
+    if(!st){$('hero').style.display='none';return;}
+    $('hero').style.display='block';
+    const trains=genTrains(st,L),nowMin=(new Date().getHours()*60+new Date().getMinutes()+new Date().getSeconds()/60)+state.cal;
+    const first=toMin(st.f),lasts=st.l.map(x=>toMin(x.t)).sort((a,b)=>a-b);
+    $('hLine').textContent=state.line+' · '+t.d;
+    const now=new Date();$('hClock').textContent='当前 '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    $('hOfficial').innerHTML=`首班 <b>${minToStr(first)}</b>${st.fEst?'*':''} · 末班 <b>${lasts.map(minToStr).join(' / ')}</b>`;
+    const off=L.official||{};$('hLink').href=off.officialUrl||'https://www.wuhanrt.com/metro-operation.html?anchorPoint=OperationsTime';
+    $('hLink').textContent='官网原文（'+(off.releaseTime||'').slice(0,10)+'）↗';
+
+    const idx=nowMin>=360?trains.findIndex(x=>x>=nowMin):0;
+    if(idx<0){
+      $('t1Countdown').innerHTML='已收班';$('t1Time').textContent='明日首班 '+minToStr(first);
+      $('t2Time').textContent='—';$('t2Wait').textContent='今日无后续班次';
+    }else{
+      const t1=trains[idx],t2=trains[idx+1];
+      const sec=Math.max(0,(t1-nowMin)*60);
+      const waitMin=Math.max(0,Math.round((t1-nowMin)));
+      $('t1Countdown').innerHTML=(waitMin===0?'即将到站':fmtWait(waitMin))+'<small>后</small>';
+      $('t1Time').textContent='约 '+minToStr(t1)+' 到站'+(t1===first?'（首班）':(lasts.includes(t1)?'（末班）':''));
+      if(t2!==undefined){
+        $('t2Time').textContent=minToStr(t2);
+        $('t2Wait').textContent='约 '+Math.round(t2-nowMin)+' 分钟后'+(t2===first?'（首班）':'');
+      }else{$('t2Time').textContent='—';$('t2Wait').textContent='当日最后一班';}
+    }
+  }
+  function renderLines(){
+    $('lineBtns').innerHTML=LINE_NAMES.map(n=>{
+      const c=DATA.lines[n].color,short=n.includes('阳逻')?'阳逻线':n;
+      return `<button class="btn ${n===state.line?'primary':''}" data-ln="${n}">
+        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${c};margin-right:5px"></span>${short}</button>`;
+    }).join('');
+    $('lineBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+      state.line=b.dataset.ln;state.dirIdx=curDay().t[0].d;state.dirKey=state.line+'|'+state.dirIdx;state.hour='all';
+      if(!curTable().s.some(s=>s.n===state.station))state.station=curTable().s[0].n;
+      renderAll();
+    });
+  }
+  function renderTimetable(){
+    const L=DATA.lines[state.line],day=curDay(),st=curStation();
+    $('ttDir').innerHTML=day.t.map((t,i)=>`<option value="${i}" ${t.d===state.dirIdx?'selected':''}>${t.d} · ${t.label}</option>`).join('');
+    $('ttStation').innerHTML=curTable().s.map(s=>`<option value="${s.n}" ${s.n===state.station?'selected':''}>${s.n}</option>`).join('');
+    $('ttDay').innerHTML=L.days.map((d,i)=>`<option value="${i}" ${i===dayByLine[state.line]?'selected':''}>${d.label}</option>`).join('');
+    $('ttNote').textContent='间隔参数：高峰 '+L.interval.peak+' 分 / 平峰 '+L.interval.off+' 分（'+L.interval.src+'）';
+    $('intervalSrc').textContent=state.cal?(state.cal>0?'+':'')+state.cal+' 秒':'';
+    if(!st)return;
+    const trains=genTrains(st,L),first=toMin(st.f),lasts=st.l.map(x=>toMin(x.t));
+    $('officialGrid').innerHTML=`<div class="info"><div class="k">首班车</div><div class="v">${minToStr(first)}<small>${st.fEst?'终点站·推算':'官网精确'}</small></div></div>`+
+      `<div class="info"><div class="k">末班车${st.l.length>1?'（分终点站）':''}</div><div class="v" style="font-size:${st.l.length>1?13:18}px">`+
+      st.l.map(x=>`${minToStr(toMin(x.t))}<small>${x.to}</small>`).join('<br>')+`</div></div>`+
+      `<div class="info"><div class="k">全天班次</div><div class="v">${trains.length}<small>首末班为官网精确值</small></div></div>`;
+    const hours=[...new Set(trains.map(t=>Math.floor((t%1440)/60)))].sort((a,b)=>a-b);
+    $('hourBtns').innerHTML=`<button class="${state.hour==='all'?'on':''}" data-h="all">全天</button>`+
+      hours.map(h=>`<button class="${state.hour===h?'on':''}" data-h="${h}">${String(h).padStart(2,'0')}时</button>`).join('');
+    $('hourBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>{state.hour=b.dataset.h==='all'?'all':+b.dataset.h;renderTimetable();});
+    const nowMin=(new Date().getHours()*60+new Date().getMinutes()+new Date().getSeconds()/60)+state.cal;
+    const list=trains.filter(t=>state.hour==='all'||Math.floor((t%1440)/60)===state.hour);
+    $('timeList').innerHTML=list.map(t=>{
+      let cls='t';if(t===first||lasts.includes(t))cls+=' off';
+      else if(t>=nowMin&&t<nowMin+L.interval.off)cls+=' now';else if(t<nowMin)cls+=' past';
+      const lab=t===first?(st.fEst?' 首班(推算)':' 首班(官方)'):(lasts.includes(t)?' 末班(官方)':'');
+      return `<span class="${cls}">${minToStr(t)}${lab}</span>`;
+    }).join('');
+  }
+  function renderAll(){renderLines();renderNear();renderDirs();renderHero();renderTimetable();}
+
+  function locate(){
+    state.geo=null;renderNear();
+    if(!navigator.geolocation){$('nearDist').textContent='此浏览器不支持定位，请手动选站';state.geo=false;return;}
+    navigator.geolocation.getCurrentPosition(pos=>{
+      const {latitude,longitude}=pos.coords;
+      state.geo={lat:latitude,lon:longitude};
+      const list=[];
+      for(const n of ALL_NAMES){const g=DATA.geo[n];if(g)list.push({n,d:dist(latitude,longitude,g.lat,g.lon)});}
+      list.sort((a,b)=>a.d-b.d);
+      state.near=list.slice(0,12);
+      if(state.near.length)setStation(state.near[0].n);else renderAll();
+    },err=>{
+      state.geo=false;state.near=[];
+      $('nearDist').textContent='定位失败（'+(err.code===1?'未点允许':err.code===3?'超时':'不可用')+'），请手动选站';
+      if(!state.station)setStation('街道口');else renderAll();
+    },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+  }
+  $('stationSearch').oninput=e=>{
+    const q=e.target.value.trim();
+    if(!q){$('suggestList').innerHTML='';return;}
+    const hit=ALL_NAMES.filter(n=>n.includes(q)).slice(0,10);
+    $('suggestList').innerHTML=hit.length?hit.map(n=>`<button data-n="${n}">${n}</button>`).join('')
+      :'<span style="font-size:12px;color:var(--muted)">无匹配车站</span>';
+    $('suggestList').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+      state.geo=state.geo||false;setStation(b.dataset.n);$('stationSearch').value='';$('suggestList').innerHTML='';
+    });
+  };
+  $('relocBtn').onclick=locate;
+  $('searchToggle').onclick=()=>{
+    const r=$('searchRow');
+    r.style.display=r.style.display==='none'?'flex':'none';
+    if(r.style.display==='flex')$('stationSearch').focus();
+  };
+  $('ttDir').onchange=e=>{state.dirIdx=curDay().t[+e.target.value].d;state.dirKey=state.line+'|'+state.dirIdx;state.hour='all';renderAll();};
+  $('ttStation').onchange=e=>setStation(e.target.value);
+  $('ttDay').onchange=e=>{dayByLine[state.line]=+e.target.value;state.hour='all';renderAll();};
+  $('calM').onclick=()=>{state.cal-=30;renderAll();};
+  $('calP').onclick=()=>{state.cal+=30;renderAll();};
+  $('calR').onclick=()=>{state.cal=0;renderAll();};
+  setStation('街道口');
+  locate();
+  setInterval(()=>{renderHero();renderTimetable();},15000);
+})();
+</script>
+</body>
+</html>
