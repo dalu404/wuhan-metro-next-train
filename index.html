@@ -34,8 +34,8 @@ h1 small{display:block;font-size:11px;color:var(--muted);font-weight:400}
   font-weight:600;cursor:pointer;color:var(--ink);font-family:inherit;white-space:nowrap}
 .btn:active{transform:scale(.98)}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
-.near{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;overflow-x:auto;padding-bottom:4px}
-.near button{border:1px solid var(--line);background:#f8fafc;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;color:var(--ink);font-family:inherit;white-space:nowrap;flex-shrink:0}
+.near{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.near button{border:1px solid var(--line);background:#f8fafc;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;color:var(--ink);font-family:inherit;white-space:nowrap}
 .near button.on{background:var(--brand-soft);border-color:#a9c7fa;color:var(--brand);font-weight:700}
 .search-row{display:flex;gap:8px;margin-top:10px}
 input{flex:1;min-width:0;padding:9px 11px;border:1.5px solid var(--line);border-radius:9px;font-size:14px;
@@ -268,17 +268,16 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
     let s='';
     if(state.geo){
       const d=g?dist(state.geo.lat,state.geo.lon,g.lat,g.lon):null;
-      const auto=state.near[0]&&state.near[0].n===state.station;
-      s=(d!==null?'距你约 '+Math.round(d)+' 米':'')+' · '+(auto?'已自动选最近站':'当前选中站');
+      const auto='已自动选最近站';
+      s=(d!==null?'距你约 '+Math.round(d)+' 米 · ':'')+(auto);
     }
     else if(state.geo===false){s='定位不可用，请手动选站';}
     else{s='正在获取位置…（首次请点「允许」）';}
     if(g&&g.est)s+=' · 位置为估算';
     $('nearDist').textContent=s;
-    if(state.near.length){
-      $('nearList').innerHTML=state.near.map(x=>`<button class="${x.n===state.station?'on':''}" data-n="${x.n}">${x.n} <span style="opacity:.65">${x.d<1000?Math.round(x.d)+'m':(x.d/1000).toFixed(1)+'km'}</span></button>`).join('');
-      $('nearList').querySelectorAll('button').forEach(b=>b.onclick=()=>setStation(b.dataset.n));
-    }else $('nearList').innerHTML='';
+    // 只显示当前站，不列一堆候选
+    $('nearList').innerHTML=state.station?`<button class="on" data-n="${state.station}">${state.station}</button>`:'';
+    $('nearList').querySelectorAll('button').forEach(b=>b.onclick=()=>setStation(b.dataset.n));
   }
   function renderDirs(){
     const opts=STATION_DIRS[state.station]||[];
