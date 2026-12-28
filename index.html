@@ -189,7 +189,7 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
     <div class="syncBox" id="syncBox" style="display:none">
       <div class="syncQ">站台屏上「下一趟」显示还有几分钟到？点一下：</div>
       <div class="syncBtns" id="syncBtns"></div>
-      <div class="syncQ" style="margin-top:6px;opacity:.8">对时后这一小时内最准；仅对当前站当前方向生效。</div>
+      <div class="syncQ" style="margin-top:6px;opacity:.8">当天按对时精确算；第二天起自动沿用这次校准出的偏差，直到你重新对时。各方向独立保存、互不影响。</div>
     </div>
   </div>
 
@@ -231,7 +231,7 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
   const state={line:LINE_NAMES[0],station:'',hour:'all',cal:0,geo:null,near:[],dirKey:''};
 
   function toMin(s){if(!s)return null;const p=s.split(':').map(Number);let m=p[0]*60+p[1];if(p[0]<6)m+=1440;return m;}
-  function minToStr(m){m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+  function minToStr(m){m=Math.round(m);m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
   function fmtWait(min){return Math.round(min)+' 分钟';}
   function defaultDay(L){
     const labels=L.days.map(d=>d.label),w=new Date().getDay(),wd=w>=1&&w<=5;
@@ -286,15 +286,40 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
     const last=ls[ls.length-1];if(last<=f)return [f];
     return buildAfter(f,last,L,st,true);
   }
-  function anchorKey(){return state.line+'|'+state.dirIdx+'|'+state.station;}
-  function getAnchor(){
+  function todayStr(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+  // 对时记录按「线路+方向+站」分开存，互不覆盖；key 用方向标识 t.d（上行/下行/内环等）
+  function anchorKey(){const t=curTable();return state.line+'|'+(t?t.d:state.dirIdx)+'|'+state.station;}
+  function getAllAnchors(){
     try{
-      const a=JSON.parse(localStorage.getItem('whmetro.anchor')||'null');
-      if(!a||a.key!==anchorKey())return null;
-      const now=new Date(),today=now.getFullYear()+'-'+(now.getMonth()+1)+'-'+now.getDate();
-      if(a.day!==today)return null;
-      return a;
-    }catch(e){return null;}
+      const m=JSON.parse(localStorage.getItem('whmetro.anchors')||'null');
+      if(m&&typeof m==='object')return m;
+    }catch(e){}
+    // 兼容旧的单条存储：迁移进新结构，避免用户已有的校准丢失
+    try{
+      const old=JSON.parse(localStorage.getItem('whmetro.anchor')||'null');
+      if(old&&old.key){const m={};m[old.key]={t:old.t,day:old.day};setAllAnchors(m);return m;}
+    }catch(e){}
+    return {};
+  }
+  function setAllAnchors(m){
+    try{localStorage.setItem('whmetro.anchors',JSON.stringify(m));}catch(e){}
+  }
+  // 当天的精确锚点：{exact:true,t}；非当天但有偏差值：{exact:false,off}
+  function getAnchor(){
+    const a=getAllAnchors()[anchorKey()];
+    if(!a)return null;
+    if(a.day===todayStr())return {exact:true,t:a.t,off:a.off};
+    if(typeof a.off==='number')return {exact:false,off:a.off};
+    return null;
+  }
+  function fmtOffset(off){const v=Math.round(off);if(v===0)return '0 分钟';return (v>0?'+':'')+v+' 分钟';}
+  function applyOffset(base,off,first,last){
+    const out=[];
+    for(const x of base){const v=Math.round(x+off);if(v<first-0.5||v>last+0.5)continue;out.push(v);}
+    if(!out.length)return [last];
+    if(last-out[out.length-1]>=1)out.push(last);else out[out.length-1]=last;
+    const res=[];for(const v of out){if(!res.length||v>res[res.length-1])res.push(v);}
+    return res;
   }
   function dist(a,b,c,d){
     const R=6371000,rad=x=>x*Math.PI/180,dLat=rad(c-a),dLon=rad(d-b);
@@ -362,11 +387,13 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
     $('hero').style.display='block';
     const nowMin=(new Date().getHours()*60+new Date().getMinutes()+new Date().getSeconds()/60)+state.cal;
     const first=toMin(st.f),lasts=st.l.map(x=>toMin(x.t)).sort((a,b)=>a-b),last=lasts[lasts.length-1];
-    const a=getAnchor(),trains=a?buildAfter(a.t,last,L,st):genTrains(st,L);
+    const a=getAnchor(),baseTrains=genTrains(st,L);
+    const trains=a?(a.exact?buildAfter(a.t,last,L,st):applyOffset(baseTrains,a.off,first,last)):baseTrains;
     $('syncReset').style.display=a?'inline-block':'none';
-    if(a){$('syncTip').textContent='已按对时校准（基准 '+minToStr(a.t)+'）';}
+    if(a&&a.exact){$('syncTip').textContent='已按对时校准（基准 '+minToStr(a.t)+'）';}
+    else if(a&&!a.exact){$('syncTip').textContent='沿用上次对时偏差 '+fmtOffset(a.off)+'（今天对时一次更准）';}
     else{$('syncTip').textContent=(L.shortLoop&&shortFactor(L,st.n)>1)?'本站在小交路外，按大交路间隔算':'';}
-    const tagEl=document.querySelector('#hero .tr.main .tag');if(tagEl)tagEl.textContent=a?'已校准':'推算';
+    const tagEl=document.querySelector('#hero .tr.main .tag');if(tagEl)tagEl.textContent=a?(a.exact?'已校准':'沿用校准'):'推算';
     $('hLine').textContent=state.line+' · '+t.d;
     const now=new Date();$('hClock').textContent='当前 '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
     $('hOfficial').innerHTML=`首班 <b>${minToStr(first)}</b>${st.fEst?'*':''} · 末班 <b>${lasts.map(minToStr).join(' / ')}</b>`;
@@ -379,10 +406,10 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
       $('t2Time').textContent='—';$('t2Wait').textContent='今日无后续班次';
     }else{
       const t1=trains[idx],t2=trains[idx+1];
-      const sec=Math.max(0,(t1-nowMin)*60);
-      const waitMin=Math.max(0,Math.round((t1-nowMin)));
+      const t1raw=(a&&a.exact&&idx===0)?a.t:t1;
+      const waitMin=Math.max(0,Math.round((t1raw-nowMin)));
       $('t1Countdown').innerHTML=(waitMin===0?'即将到站':fmtWait(waitMin))+'<small>后</small>';
-      $('t1Time').textContent='约 '+minToStr(t1)+' 到站'+(t1===first?'（首班）':(lasts.includes(t1)?'（末班）':''));
+      $('t1Time').textContent='约 '+minToStr(t1raw)+' 到站'+(t1===first?'（首班）':(lasts.includes(t1)?'（末班）':''));
       if(t2!==undefined){
         $('t2Time').textContent=minToStr(t2);
         $('t2Wait').textContent='约 '+Math.round(t2-nowMin)+' 分钟后'+(t2===first?'（首班）':'');
@@ -481,12 +508,19 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
   };
   $('relocBtn').onclick=()=>{state.manualPick=false;locate(true);};
   $('syncToggle').onclick=()=>{const b=$('syncBox');b.style.display=b.style.display==='none'?'block':'none';};
-  $('syncReset').onclick=()=>{try{localStorage.removeItem('whmetro.anchor');}catch(e){}renderHero();};
+  $('syncReset').onclick=()=>{const all=getAllAnchors();delete all[anchorKey()];setAllAnchors(all);renderHero();};
   $('syncBtns').innerHTML=[1,2,3,4,5,6,7,8,10,12,15,20].map(n=>`<button data-m="${n}">${n}分</button>`).join('');
   $('syncBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>{
     const m=+b.dataset.m,now=new Date(),nowMin=now.getHours()*60+now.getMinutes()+now.getSeconds()/60+state.cal;
-    const d=now.getFullYear()+'-'+(now.getMonth()+1)+'-'+now.getDate();
-    try{localStorage.setItem('whmetro.anchor',JSON.stringify({key:anchorKey(),t:nowMin+m,day:d}));}catch(e){}
+    const d=todayStr();
+    // 偏差 = 对时后的下一趟 − 原始推算的下一趟，供非当天沿用
+    const L0=DATA.lines[state.line],st0=curStation();
+    const model=genTrains(st0,L0);
+    const modelNext=model.find(x=>x>=nowMin);
+    const off=modelNext!==undefined?Math.round((nowMin+m)-modelNext):null;
+    const all=getAllAnchors();
+    all[anchorKey()]={t:nowMin+m,day:d,off:off};
+    setAllAnchors(all);
     $('syncBox').style.display='none';renderHero();
   });
   $('searchToggle').onclick=()=>{
