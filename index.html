@@ -65,6 +65,15 @@ input:focus{border-color:var(--brand)}
 .hero-foot{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.2);
   display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
 .hero-foot a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.syncRow{margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.syncBtn{background:rgba(255,255,255,.22);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:8px;
+  padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+.syncBtn.ghost{background:transparent;opacity:.85}
+.syncTip{font-size:11px;opacity:.92}
+.syncBox{margin-top:9px;background:rgba(0,0,0,.18);border-radius:10px;padding:10px}
+.syncQ{font-size:12px;margin-bottom:6px}
+.syncBtns{display:flex;flex-wrap:wrap;gap:6px}
+.syncBtns button{background:#fff;color:#0b57d0;border:none;border-radius:8px;padding:7px 11px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
 .warn{background:var(--amber-soft);color:var(--amber);border-radius:10px;padding:9px 11px;font-size:12px;margin-bottom:10px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 .field{flex:1;min-width:130px}
@@ -172,6 +181,16 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
       <span id="hOfficial">—</span>
       <a id="hLink" href="#" target="_blank" rel="noopener">官网原文 ↗</a>
     </div>
+    <div class="syncRow">
+      <button class="syncBtn" id="syncToggle">按站台屏对时</button>
+      <button class="syncBtn ghost" id="syncReset" style="display:none">恢复推算</button>
+      <span class="syncTip" id="syncTip"></span>
+    </div>
+    <div class="syncBox" id="syncBox" style="display:none">
+      <div class="syncQ">站台屏上「下一趟」显示还有几分钟到？点一下：</div>
+      <div class="syncBtns" id="syncBtns"></div>
+      <div class="syncQ" style="margin-top:6px;opacity:.8">对时后这一小时内最准；仅对当前站当前方向生效。</div>
+    </div>
   </div>
 
   <details class="card" id="timetableCard">
@@ -194,6 +213,7 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
   </details>
 
   <div class="card note">
+    <b>交路与对时：</b>部分线路存在大小交路套跑（部分车次不到全线终点），已在对应线路标注；4 号线玉龙路以外站点按大交路间隔估算。<b>想让「下一趟」更准，点卡片下方「按站台屏对时」，输入站台屏显示的分钟数即可锚定。</b><br>
     <b>数据说明：</b>首班车、末班车取自<a href="https://www.wuhanrt.com/metro-operation.html?anchorPoint=OperationsTime" target="_blank" rel="noopener">武汉地铁官网「运营时刻表」</a>各线最新公告（2026-12-25 抓取），为官方精确时刻；官网对方向终点站不标首班，按相邻站站间运行时间推算并标 *。武汉地铁未开放实时到站与完整逐站时刻。<b>下一趟 / 下下一趟及全天中间班次均按官方首末班 + 高峰平峰行车间隔推算</b>，通常相差 1～3 分钟，不含临时加开、小交路、节假日方案与延误，请以站台显示屏和官方 App 为准。<br>
     站点位置来自 OpenStreetMap（6 站按相邻站插值）。首次定位需在浏览器弹窗中点「允许」。
   </div>
@@ -227,14 +247,54 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
     const weekend=!label.includes('工作日')&&!label.includes('周一至周四')&&!label.includes('周五');
     return weekend?(t>=540&&t<1200):((t>=420&&t<570)||(t>=1020&&t<1170));
   }
+  function intervalAt(min,L){
+    const h=((min%1440)+1440)%1440,label=curDay().label;
+    const hw=L.hw||{am:L.interval.peak,pm:L.interval.peak,mid:L.interval.off,night:L.interval.off,wPeak:L.interval.peak,wOff:L.interval.off,wNight:L.interval.off};
+    const weekday=label.includes('工作日')||label.includes('周一至周四')||label.includes('周五');
+    if(weekday){
+      if(h>=420&&h<540)return hw.am;       // 7:00-9:00 早高峰
+      if(h>=540&&h<1020)return hw.mid;      // 9:00-17:00 日间平峰
+      if(h>=1020&&h<1140)return hw.pm;      // 17:00-19:00 晚高峰
+      return hw.night;                     // 早间出车段与夜间
+    }
+    if(h>=540&&h<1200)return hw.wPeak;      // 9:00-20:00 休息日高峰
+    if(h>=360&&h<540)return hw.wOff;        // 早间段
+    return hw.wNight;                      // 夜间
+  }
+  function shortFactor(L,stName){
+    const sl=L.shortLoop;if(!sl)return 1;
+    const names=curTable().s.map(s=>s.n);
+    const iA=names.indexOf(sl.start),iB=names.indexOf(sl.end),i=names.indexOf(stName);
+    if(iA<0||iB<0||i<0)return 1;
+    return (i<Math.min(iA,iB)||i>Math.max(iA,iB))?(sl.factor||2):1;
+  }
+  function buildAfter(startMin,last,L,st,isFirst){
+    const arr=[Math.round(startMin)],factor=shortFactor(L,st.n);
+    let t=startMin,g=0;
+    while(g++<400){
+      t+=intervalAt(t,L)*factor;
+      if(t>=last-0.4)break;
+      arr.push(Math.round(t));
+    }
+    if(last-arr[arr.length-1]>=1)arr.push(last);
+    else arr[arr.length-1]=last;
+    return arr;
+  }
   function genTrains(st,L){
     const f=toMin(st.f),ls=st.l.map(x=>toMin(x.t)).sort((a,b)=>a-b);
     if(f===null||!ls.length)return [];
     const last=ls[ls.length-1];if(last<=f)return [f];
-    const arr=[f];let t=f,g=0;
-    while(g++<400){t+=isPeak(t,L)?L.interval.peak:L.interval.off;if(t>=last-0.4)break;arr.push(Math.round(t));}
-    if(arr[arr.length-1]!==last)arr.push(last);
-    return arr;
+    return buildAfter(f,last,L,st,true);
+  }
+  function anchorKey(){return state.line+'|'+state.dirIdx+'|'+state.station;}
+  function getAnchor(){
+    try{
+      const a=JSON.parse(localStorage.getItem('whmetro.anchor')||'null');
+      if(!a||a.key!==anchorKey())return null;
+      const now=new Date(),today=now.getFullYear()+'-'+(now.getMonth()+1)+'-'+now.getDate();
+      if(a.day!==today)return null;
+      return a;
+    }catch(e){return null;}
   }
   function dist(a,b,c,d){
     const R=6371000,rad=x=>x*Math.PI/180,dLat=rad(c-a),dLon=rad(d-b);
@@ -252,6 +312,7 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
 
   function setStation(name,manual){
     if(!STATION_DIRS[name])return;
+    $('syncBox').style.display='none';
     if(manual!==false){state.manualPick=true;try{localStorage.setItem('whmetro.station',name);}catch(e){}}
     state.station=name;
     const opts=STATION_DIRS[name];
@@ -260,6 +321,7 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
     renderNear();renderDirs();renderHero();renderTimetable();
   }
   function setDir(line,dir){
+    $('syncBox').style.display='none';
     state.line=line;state.dirIdx=dir;state.dirKey=line+'|'+dir;state.hour='all';
     renderLines();renderDirs();renderHero();renderTimetable();
   }
@@ -298,8 +360,13 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
     const L=DATA.lines[state.line],t=curTable(),st=curStation();
     if(!st){$('hero').style.display='none';return;}
     $('hero').style.display='block';
-    const trains=genTrains(st,L),nowMin=(new Date().getHours()*60+new Date().getMinutes()+new Date().getSeconds()/60)+state.cal;
-    const first=toMin(st.f),lasts=st.l.map(x=>toMin(x.t)).sort((a,b)=>a-b);
+    const nowMin=(new Date().getHours()*60+new Date().getMinutes()+new Date().getSeconds()/60)+state.cal;
+    const first=toMin(st.f),lasts=st.l.map(x=>toMin(x.t)).sort((a,b)=>a-b),last=lasts[lasts.length-1];
+    const a=getAnchor(),trains=a?buildAfter(a.t,last,L,st):genTrains(st,L);
+    $('syncReset').style.display=a?'inline-block':'none';
+    if(a){$('syncTip').textContent='已按对时校准（基准 '+minToStr(a.t)+'）';}
+    else{$('syncTip').textContent=(L.shortLoop&&shortFactor(L,st.n)>1)?'本站在小交路外，按大交路间隔算':'';}
+    const tagEl=document.querySelector('#hero .tr.main .tag');if(tagEl)tagEl.textContent=a?'已校准':'推算';
     $('hLine').textContent=state.line+' · '+t.d;
     const now=new Date();$('hClock').textContent='当前 '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
     $('hOfficial').innerHTML=`首班 <b>${minToStr(first)}</b>${st.fEst?'*':''} · 末班 <b>${lasts.map(minToStr).join(' / ')}</b>`;
@@ -413,6 +480,15 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-
     });
   };
   $('relocBtn').onclick=()=>{state.manualPick=false;locate(true);};
+  $('syncToggle').onclick=()=>{const b=$('syncBox');b.style.display=b.style.display==='none'?'block':'none';};
+  $('syncReset').onclick=()=>{try{localStorage.removeItem('whmetro.anchor');}catch(e){}renderHero();};
+  $('syncBtns').innerHTML=[1,2,3,4,5,6,7,8,10,12,15,20].map(n=>`<button data-m="${n}">${n}分</button>`).join('');
+  $('syncBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    const m=+b.dataset.m,now=new Date(),nowMin=now.getHours()*60+now.getMinutes()+now.getSeconds()/60+state.cal;
+    const d=now.getFullYear()+'-'+(now.getMonth()+1)+'-'+now.getDate();
+    try{localStorage.setItem('whmetro.anchor',JSON.stringify({key:anchorKey(),t:nowMin+m,day:d}));}catch(e){}
+    $('syncBox').style.display='none';renderHero();
+  });
   $('searchToggle').onclick=()=>{
     const r=$('searchRow');
     r.style.display=r.style.display==='none'?'flex':'none';
